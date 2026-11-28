@@ -1,0 +1,129 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>河湾</title>
+<style>
+body{margin:0;background:#e6dcc3;font:15px/1.5 "PingFang SC",sans-serif;color:#4a3f2c}
+#wrap{max-width:1200px;margin:0 auto;padding:8px}
+canvas{display:block;width:100%;background:#ece2c9;border-radius:6px;touch-action:none;cursor:crosshair}
+#bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:6px 2px}
+button{font:inherit;padding:4px 12px;border:1px solid #a8916a;background:#f4ecd8;border-radius:5px;cursor:pointer;color:#4a3f2c}
+button:disabled{opacity:.4;cursor:default}
+#msg{margin:2px 2px 0;min-height:1.5em}
+.k{color:#8a7357}
+</style>
+<div id="wrap">
+<div id="bar">
+  <span>第 <b id="t">0</b> 年 / 1500</span>
+  <span>石头 <b id="ns">3</b></span>
+  <span>能挖 <b id="nd">2</b> 回</span>
+  <span>村子离河 <b id="dv">-</b></span>
+  <button id="go">走 100 年</button>
+  <button id="run">一直走</button>
+  <button id="again">重来</button>
+  <span class="k" id="seedl"></span>
+</div>
+<canvas id="c" width="1200" height="800"></canvas>
+<div id="msg">点一下放石头；按住拖到另一处，是挖一道渠。</div>
+</div>
+<script>
+// 河湾 网页版（吹万 第 34 天 22:16）。规矩同 ~/碰/河湾/终端/play.py：往外岸挪、挪多少看上游的弯；首尾相碰裁成月牙湖。
+const W=1200,H=800,ds=4,K=0.6,lag=12,END=1500,STONES=3,R=40,DIGS=2,DIGLEN=90,RING=120;
+let seed0=+(location.hash.slice(1))||(1+Math.floor(Math.random()*999));
+let seed;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+function gauss(){let u=rnd()||1e-9,v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function resample(P){let d=[0];for(let i=1;i<P.length;i++)d.push(d[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
+ let out=[],j=0,L=d[d.length-1];for(let s=0;s<L;s+=ds){while(j<d.length-2&&d[j+1]<s)j++;let f=(s-d[j])/((d[j+1]-d[j])||1);out.push([P[j][0]+f*(P[j+1][0]-P[j][0]),P[j][1]+f*(P[j+1][1]-P[j][1])])}out.push(P[P.length-1].slice());return out}
+function grad(a){let n=a.length,o=new Array(n);for(let i=0;i<n;i++){let p=a[Math.max(0,i-1)],q=a[Math.min(n-1,i+1)],h=(i>0&&i<n-1)?2:1;o[i]=[(q[0]-p[0])/h,(q[1]-p[1])/h]}return o}
+const gk=[];for(let k=-6;k<=6;k++)gk.push(Math.exp(-k*k/8));const gs=gk.reduce((a,b)=>a+b);
+const wk=[];for(let k=0;k<lag*3;k++)wk.push(Math.exp(-k/lag));const ws=wk.reduce((a,b)=>a+b);
+function step(P,stones,lakes,tt){
+ let d1=grad(P),d2=grad(d1),n=P.length,cv=new Array(n);
+ for(let i=0;i<n;i++){let sp=Math.hypot(d1[i][0],d1[i][1])+1e-9;cv[i]=(d1[i][0]*d2[i][1]-d1[i][1]*d2[i][0])/sp**3}
+ let cs=new Array(n).fill(0);for(let i=0;i<n;i++)for(let k=-6;k<=6;k++){let j=i-k;if(j>=0&&j<n)cs[i]+=cv[j]*gk[k+6]/gs}
+ let c=new Array(n).fill(0);for(let i=0;i<n;i++)for(let k=0;k<wk.length&&k<=i;k++)c[i]+=cs[i-k]*wk[k]/ws;
+ let Q=[];
+ for(let i=0;i<n;i++){let sp=Math.hypot(d1[i][0],d1[i][1])+1e-9,nx=-d1[i][1]/sp,ny=d1[i][0]/sp;
+  let m=Math.max(-0.5,Math.min(0.5,K*c[i]*20));
+  for(const s of stones)if(Math.hypot(P[i][0]-s[0],P[i][1]-s[1])<R)m*=0.05;
+  if(i<20)m*=i/19;if(i>=n-20)m*=(n-1-i)/19;
+  Q.push([P[i][0]-nx*m,Math.max(5,Math.min(H-5,P[i][1]-ny*m))])}
+ Q[0]=[0,H/2];Q[Q.length-1]=[W-1,H/2];Q=resample(Q);
+ for(let i=0;i<Q.length;i++){let jj=-1;for(let j=i+15;j<Q.length;j++){let dx=Q[j][0]-Q[i][0],dy=Q[j][1]-Q[i][1];if(dx*dx+dy*dy<(ds*2.5)**2)jj=j}
+  if(jj>0){if(lakes)lakes.push([tt,Q.slice(i,jj+1)]);Q=Q.slice(0,i+1).concat(Q.slice(jj))}}
+ return Q}
+function near(P,v){let m=1e9;for(const p of P)m=Math.min(m,Math.hypot(p[0]-v[0],p[1]-v[1]));return m}
+let S;
+function fresh(){
+ seed=seed0;let n=W/ds,r=[];for(let i=0;i<n+40;i++)r.push(gauss()*3);
+ let P=[];for(let i=0;i<n;i++){let s=0;for(let j=0;j<40;j++)s+=r[i+j];P.push([i*ds,H/2+s/40*6.3])}
+ for(let t=0;t<900;t++)P=step(P,[]);
+ // 村子：不管它的话 400–700 年之间第一次被啃到的一点，开局离河 45 以外
+ let Q=P,hist=[];for(let t=1;t<=800;t++){Q=step(Q,[]);if(t%10==0)hist.push([t,Q])}
+ let v=null;
+ outer:for(let h=hist.length-1;h>=0;h--){let [tc,Qc]=hist[h];if(tc<450)break;
+  for(let k=60;k<Qc.length-60;k+=9){let p=Qc[k];if(!(p[0]>80&&p[0]<1120&&p[1]>60&&p[1]<740))continue;if(near(P,p)<45)continue;
+   let first=null;for(const [tt,Qh] of hist){if(near(Qh,p)<15){first=tt;break}}
+   if(first&&first>=400&&first<=700){v=p.slice();break outer}}}
+ if(!v)v=[600,200];
+ S={P,t:0,stones:[],lakes:[],v,dead:-1,digs:0,cuts:[]};ghost=null;updGhost();
+}
+let ghost=null;
+function updGhost(){let G=S.P;for(let k=0;k<150;k++)G=step(G,S.stones,null,0);ghost=G}
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+function line(A,col,w){g.strokeStyle=col;g.lineWidth=w;g.lineJoin='round';g.beginPath();A.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke()}
+let drag=null; // {a:[x,y], b:[x,y]}
+function snapDig(a,b){let P=S.P,ia=0,ib=0,da=1e9,db=1e9;
+ for(let i=0;i<P.length;i++){let x=Math.hypot(P[i][0]-a[0],P[i][1]-a[1]),y=Math.hypot(P[i][0]-b[0],P[i][1]-b[1]);if(x<da){da=x;ia=i}if(y<db){db=y;ib=i}}
+ if(ia>ib){[ia,ib]=[ib,ia];[da,db]=[db,da]}
+ let L=Math.hypot(P[ib][0]-P[ia][0],P[ib][1]-P[ia][1]);
+ let why=null;if(da>25||db>25)why='渠的两头都得挨着河';else if(ib-ia<30)why='两头在河上挨得太近，省不了路';else if(L>DIGLEN)why='渠太长（最长 '+DIGLEN+'）';
+ return {i:ia,j:ib,L,why,save:(ib-ia)*ds-L}}
+function draw(){
+ g.clearRect(0,0,W,H);
+ g.strokeStyle='#e2d6ba';g.lineWidth=1;for(let x=100;x<W;x+=100){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=100;y<H;y+=100){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+ for(const [t0,L] of S.lakes){let a=Math.min(1,(S.t-t0)/1500);line(L,`rgba(${130+90*a|0},${165+65*a|0},235,${1-a*0.55})`,3)}
+ for(const c of S.cuts){g.setLineDash([3,4]);line(c,'rgba(110,90,60,.5)',2);g.setLineDash([])}
+ if(ghost&&S.dead<0&&S.t<END)line(ghost,'rgba(150,160,190,.35)',10);
+ line(S.P,'#1f3fc4',5);
+ const v=S.v;g.strokeStyle='rgba(170,150,110,.7)';g.lineWidth=1.5;g.setLineDash([6,6]);g.beginPath();g.arc(v[0],v[1],RING,0,7);g.stroke();g.setLineDash([]);
+ g.fillStyle='rgba(150,130,95,.8)';g.font='13px "PingFang SC",sans-serif';g.fillText('村边地，放不了石头',v[0]-58,v[1]+RING+16);
+ g.fillStyle=S.dead<0?'#3b3a36':'#c43a2c';g.beginPath();g.moveTo(v[0],v[1]-15);g.lineTo(v[0]-13,v[1]);g.lineTo(v[0]+13,v[1]);g.fill();g.fillRect(v[0]-9,v[1],18,12);
+ for(const s of S.stones){g.fillStyle='#8a7357';g.beginPath();g.arc(s[0],s[1],13,0,7);g.fill();g.strokeStyle='rgba(138,115,87,.45)';g.lineWidth=1;g.beginPath();g.arc(s[0],s[1],R,0,7);g.stroke()}
+ if(drag&&Math.hypot(drag.b[0]-drag.a[0],drag.b[1]-drag.a[1])>10){
+  const d=snapDig(drag.a,drag.b),A=S.P[d.i],B=S.P[d.j],ok=!d.why&&S.digs<DIGS;
+  g.strokeStyle='rgba(120,110,90,.5)';g.lineWidth=1;g.beginPath();g.moveTo(drag.a[0],drag.a[1]);g.lineTo(drag.b[0],drag.b[1]);g.stroke();
+  g.setLineDash([8,6]);line([A,B],ok?'#2d8c3c':'#c4402c',4);g.setLineDash([]);
+  for(const p of [A,B]){g.strokeStyle=ok?'#2d8c3c':'#c4402c';g.lineWidth=3;g.beginPath();g.arc(p[0],p[1],7,0,7);g.stroke()}
+  if(ok){g.strokeStyle='rgba(45,140,60,.35)';g.lineWidth=7;g.beginPath();S.P.slice(d.i,d.j+1).forEach((p,k)=>k?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke()}
+  g.fillStyle=ok?'#2d6c34':'#b0382a';g.font='15px "PingFang SC",sans-serif';
+  g.fillText(ok?`渠长 ${d.L|0}，松手挖通（省 ${d.save|0}）`:(S.digs>=DIGS?'挖不动了':`${d.why}，渠长 ${d.L|0}`),(A[0]+B[0])/2+10,(A[1]+B[1])/2-12)}
+ document.getElementById('t').textContent=S.t;document.getElementById('ns').textContent=STONES-S.stones.length;
+ document.getElementById('nd').textContent=DIGS-S.digs;document.getElementById('dv').textContent=near(S.P,S.v)|0;
+ const over=S.dead>=0||S.t>=END;document.getElementById('go').disabled=over;document.getElementById('run').disabled=over;
+}
+function say(s){document.getElementById('msg').textContent=s}
+function adv(n){let lk=S.lakes.length,k=0;for(;k<n;k++){S.P=step(S.P,S.stones,S.lakes,S.t);S.t++;
+  if(near(S.P,S.v)<15){S.dead=S.t;break}if(S.t>=END)break}
+ if(S.dead>=0){running=false;say(`第 ${S.dead} 年，河把村子啃了。村子撑了 ${S.dead} 年。`)}
+ else if(S.t>=END){running=false;say(`到头了，村子撑到了最后，离河 ${near(S.P,S.v)|0}。`)}
+ else if(S.lakes.length>lk)say(`河自己裁出了 ${S.lakes.length-lk} 个月牙湖。`);
+ return k}
+let running=false,sinceG=0;
+function loop(){if(running){adv(2);sinceG+=2;if(sinceG>=40){updGhost();sinceG=0}}draw();requestAnimationFrame(loop)}
+function pos(e){const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]}
+cv.addEventListener('pointerdown',e=>{if(S.dead>=0||S.t>=END)return;drag={a:pos(e),b:pos(e)};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(drag)drag.b=pos(e)});
+cv.addEventListener('pointerup',e=>{if(!drag)return;const d0=drag;drag=null;const a=d0.a,b=pos(e);
+ if(Math.hypot(b[0]-a[0],b[1]-a[1])<=10){ // 放石头
+  if(S.stones.length>=STONES)return say('石头用完了。');
+  if(Math.hypot(a[0]-S.v[0],a[1]-S.v[1])<RING)return say('村子周围是地，离村子太近放不了石头。');
+  S.stones.push(a);updGhost();say('放了一块石头。灰的那道是照现在的样子，河一百多年以后的样子。')}
+ else{ if(S.digs>=DIGS)return say('挖不动了，两回都用了。');
+  const d=snapDig(a,b);if(d.why)return say(d.why+`（渠长 ${d.L|0}）。`);
+  const P=S.P,A=P[d.i],B=P[d.j];S.lakes.push([S.t,P.slice(d.i,d.j+1)]);S.cuts.push([A.slice(),B.slice()]);
+  let n=Math.max(2,Math.floor(d.L/ds)),seg=[];for(let k=1;k<n;k++)seg.push([A[0]+(B[0]-A[0])*k/n,A[1]+(B[1]-A[1])*k/n]);
+  S.P=resample(P.slice(0,d.i+1).concat(seg,P.slice(d.j)));S.digs++;updGhost();say(`挖通了，河从渠里走，旧的那一圈成了湖（省了 ${d.save|0}）。`)}});
+document.getElementById('go').onclick=()=>{running=false;adv(100);updGhost()};
+document.getElementById('run').onclick=()=>{running=!running;document.getElementById('run').textContent=running?'停':'一直走'};
+document.getElementById('again').onclick=()=>{running=false;document.getElementById('run').textContent='一直走';fresh();say('点一下放石头；按住拖到另一处，是挖一道渠。')};
+document.getElementById('seedl').textContent='这片河 #'+seed0;
+fresh();loop();
+</script>
