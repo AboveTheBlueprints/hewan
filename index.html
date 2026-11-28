@@ -67,7 +67,9 @@ function fresh(){
  S={P,t:0,stones:[],lakes:[],v,dead:-1,digs:0,cuts:[],hot:[]};ghost=null;updGhost();
 }
 let ghost=null;
-function sim(P,hot,n){let G=P;for(let k=0;k<n;k++)G=step(G,S.stones,null,S.t+k,hot);return G}
+function sim(P,hot,n){let G=P,hit=-1,hp=null;for(let k=0;k<n;k++){G=step(G,S.stones,null,S.t+k,hot);
+  if(hit<0){let m=1e9,q=null;for(const p of G){const d=Math.hypot(p[0]-S.v[0],p[1]-S.v[1]);if(d<m){m=d;q=p}}if(m<15){hit=k+1;hp=q.slice()}}}
+ G.hit=hit;G.hp=hp;return G}
 function updGhost(){ghost=sim(S.P,S.hot,150)}
 const cv=document.getElementById('c'),g=cv.getContext('2d');
 function line(A,col,w){g.strokeStyle=col;g.lineWidth=w;g.lineJoin='round';g.beginPath();A.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke()}
@@ -90,7 +92,9 @@ function draw(){
  let gG=ghost,dg=null;
  if(drag&&Math.hypot(drag.b[0]-drag.a[0],drag.b[1]-drag.a[1])>10){dg=snapDig(drag.a,drag.b);
   if(!dg.why&&S.digs<DIGS){const key=dg.i+','+dg.j+','+S.t;if(pv.key!==key){const A=S.P[dg.i];pv={key,G:sim(digPath(dg),S.hot.concat([[A[0],A[1],S.t]]),150)}}gG=pv.G;hotRing(S.P[dg.i],1)}}
- if(gG&&S.dead<0&&S.t<END)line(gG,'rgba(150,160,190,.35)',10);
+ if(gG&&S.dead<0&&S.t<END){line(gG,'rgba(150,160,190,.35)',10);
+  if(gG.hit>0&&S.t+gG.hit<=END){const q=gG.hp;g.strokeStyle='#c43a2c';g.lineWidth=3;g.beginPath();g.moveTo(q[0]-8,q[1]-8);g.lineTo(q[0]+8,q[1]+8);g.moveTo(q[0]+8,q[1]-8);g.lineTo(q[0]-8,q[1]+8);g.stroke();
+   g.fillStyle='#c43a2c';g.font='bold 14px "PingFang SC",sans-serif';g.fillText('第 '+(S.t+gG.hit)+' 年',q[0]+12,q[1]-10)}}
  line(S.P,'#1f3fc4',5);
  const v=S.v;g.strokeStyle='rgba(170,150,110,.7)';g.lineWidth=1.5;g.setLineDash([6,6]);g.beginPath();g.arc(v[0],v[1],RING,0,7);g.stroke();g.setLineDash([]);
  g.fillStyle='rgba(150,130,95,.8)';g.font='13px "PingFang SC",sans-serif';g.fillText('村边地，放不了石头',v[0]-58,v[1]+RING+16);
