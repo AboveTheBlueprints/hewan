@@ -96,6 +96,8 @@ function draw(){
   if(gG.hit>0&&S.t+gG.hit<=END){const q=gG.hp;g.strokeStyle='#c43a2c';g.lineWidth=3;g.beginPath();g.moveTo(q[0]-8,q[1]-8);g.lineTo(q[0]+8,q[1]+8);g.moveTo(q[0]+8,q[1]-8);g.lineTo(q[0]-8,q[1]+8);g.stroke();
    g.fillStyle='#c43a2c';g.font='bold 14px "PingFang SC",sans-serif';g.fillText('第 '+(S.t+gG.hit)+' 年',q[0]+12,q[1]-10)}}
  line(S.P,'#1f3fc4',5);
+ if(S.hot.length){g.lineWidth=5;g.lineCap='round';for(let i=1;i<S.P.length;i++){let f=0;for(const h of S.hot)if(Math.hypot(S.P[i][0]-h[0],S.P[i][1]-h[1])<RH)f+=Math.exp(-(S.t-h[2])/TAU);
+  if(f>0.05){g.strokeStyle=`rgba(200,60,40,${Math.min(0.85,f*0.85)})`;g.beginPath();g.moveTo(S.P[i-1][0],S.P[i-1][1]);g.lineTo(S.P[i][0],S.P[i][1]);g.stroke()}}g.lineCap='butt'}
  const v=S.v;g.strokeStyle='rgba(170,150,110,.7)';g.lineWidth=1.5;g.setLineDash([6,6]);g.beginPath();g.arc(v[0],v[1],RING,0,7);g.stroke();g.setLineDash([]);
  g.fillStyle='rgba(150,130,95,.8)';g.font='13px "PingFang SC",sans-serif';g.fillText('村边地，放不了石头',v[0]-58,v[1]+RING+16);
  g.fillStyle=S.dead<0?'#3b3a36':'#c43a2c';g.beginPath();g.moveTo(v[0],v[1]-15);g.lineTo(v[0]-13,v[1]);g.lineTo(v[0]+13,v[1]);g.fill();g.fillRect(v[0]-9,v[1],18,12);
