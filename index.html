@@ -81,7 +81,7 @@ function snapDig(a,b){let P=S.P,ia=0,ib=0,da=1e9,db=1e9;
  for(let i=0;i<P.length;i++){let x=Math.hypot(P[i][0]-a[0],P[i][1]-a[1]),y=Math.hypot(P[i][0]-b[0],P[i][1]-b[1]);if(x<da){da=x;ia=i}if(y<db){db=y;ib=i}}
  if(ia>ib){[ia,ib]=[ib,ia];[da,db]=[db,da]}
  let L=Math.hypot(P[ib][0]-P[ia][0],P[ib][1]-P[ia][1]);
- let why=null;if(da>25||db>25)why='渠的两头都得挨着河';else if(ib-ia<30)why='两头在河上挨得太近，省不了路';else if(L>DIGLEN)why='渠太长（最长 '+DIGLEN+'）';
+ let why=null;if(da>25||db>25)why='渠的两头都得挨着河';else if(ib-ia<30)why='两头顺着河只隔 '+(ib-ia)*ds+'，要隔够 '+30*ds+' 才省得了路';else if(L>DIGLEN)why='渠太长（最长 '+DIGLEN+'）';
  return {i:ia,j:ib,L,why,save:(ib-ia)*ds-L}}
 function draw(){
  g.clearRect(0,0,W,H);
