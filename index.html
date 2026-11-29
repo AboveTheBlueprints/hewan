@@ -21,7 +21,7 @@ button:disabled{opacity:.4;cursor:default}
   <span class="k" id="seedl"></span>
 </div>
 <canvas id="c" width="1200" height="800"></canvas>
-<div id="msg">点一下放石头；按住拖到另一处，是挖一道渠（拖着时按 Esc 就不挖）。</div>
+<div id="msg">按住一处不动，看放块石头会怎样，按着能挪，松手就放；按下就拖到另一处，是挖一道渠。按着的时候按 Esc 就算了。</div>
 </div>
 <script>
 // 河湾 网页版（吹万 第 34 天 22:16）。规矩同 ~/碰/河湾/终端/play.py：往外岸挪、挪多少看上游的弯；首尾相碰裁成月牙湖。
@@ -72,13 +72,14 @@ function fresh(){
 }
 let ghost=null;
 // 每个村各算一次：150 年里它第一次被碰到是哪年、在哪。两个村的叉各画各的。
-function sim(P,hot,n){let G=P,hits=S.vs.map(()=>null);for(let k=0;k<n;k++){G=step(G,S.stones,null,S.t+k,hot);
+function sim(P,hot,n,st){st=st||S.stones;let G=P,hits=S.vs.map(()=>null);for(let k=0;k<n;k++){G=step(G,st,null,S.t+k,hot);
   S.vs.forEach((v,vi)=>{if(hits[vi])return;let m=1e9,q=null;for(const p of G){const d=Math.hypot(p[0]-v[0],p[1]-v[1]);if(d<m){m=d;q=p}}if(m<15)hits[vi]=[k+1,q.slice()]})}
  G.hits=hits;const f=hits.filter(h=>h).sort((a,b)=>a[0]-b[0])[0];G.hit=f?f[0]:-1;G.hp=f?f[1]:null;return G}
 function updGhost(){ghost=sim(S.P,S.hot,150)}
 const cv=document.getElementById('c'),g=cv.getContext('2d');
 function line(A,col,w){g.strokeStyle=col;g.lineWidth=w;g.lineJoin='round';g.beginPath();A.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke()}
 let drag=null; // {a:[x,y], b:[x,y]}
+function stoneOK(a){return S.stones.length<STONES&&!S.vs.some(v=>Math.hypot(a[0]-v[0],a[1]-v[1])<RING)}
 let pv={key:'',G:null};
 function digPath(d){const P=S.P,A=P[d.i],B=P[d.j];let n=Math.max(2,Math.floor(d.L/ds)),seg=[];for(let k=1;k<n;k++)seg.push([A[0]+(B[0]-A[0])*k/n,A[1]+(B[1]-A[1])*k/n]);return resample(P.slice(0,d.i+1).concat(seg,P.slice(d.j)))}
 function hotRing(h,a){g.fillStyle=`rgba(200,90,60,${0.13*a})`;g.strokeStyle=`rgba(190,80,50,${0.55*a})`;g.lineWidth=1.5;g.setLineDash([4,5]);g.beginPath();g.arc(h[0],h[1],RH,0,7);g.fill();g.stroke();g.setLineDash([])}
@@ -97,6 +98,7 @@ function draw(){
  let gG=ghost,dg=null;
  if(drag&&Math.hypot(drag.b[0]-drag.a[0],drag.b[1]-drag.a[1])>10){dg=snapDig(drag.a,drag.b);
   if(!dg.why&&S.digs<DIGS){const key=dg.i+','+dg.j+','+S.t;if(pv.key!==key){const A=S.P[dg.i];pv={key,G:sim(digPath(dg),S.hot.concat([[A[0],A[1],S.t]]),150)}}gG=pv.G;hotRing(S.P[dg.i],1)}}
+ else if(drag&&stoneOK(drag.a)){const a=drag.a,key='s'+(a[0]|0)+','+(a[1]|0)+','+S.t;if(pv.key!==key)pv={key,G:sim(S.P,S.hot,150,S.stones.concat([a]))};gG=pv.G}
  if(gG&&S.dead<0&&S.t<END){line(gG,'rgba(150,160,190,.35)',10);
   for(const hh of gG.hits)if(hh&&S.t+hh[0]<=END){const q=hh[1];g.strokeStyle='#c43a2c';g.lineWidth=3;g.beginPath();g.moveTo(q[0]-8,q[1]-8);g.lineTo(q[0]+8,q[1]+8);g.moveTo(q[0]+8,q[1]-8);g.lineTo(q[0]-8,q[1]+8);g.stroke();
    g.fillStyle='#c43a2c';g.font='bold 14px "PingFang SC",sans-serif';g.fillText('第 '+(S.t+hh[0])+' 年',q[0]+12,q[1]-10)}}
@@ -107,6 +109,8 @@ function draw(){
  g.fillStyle='rgba(150,130,95,.8)';g.font='13px "PingFang SC",sans-serif';g.fillText('村边地，放不了石头',v[0]-58,v[1]+RING+16);
  g.fillStyle=S.who===vi?'#c43a2c':'#3b3a36';g.beginPath();g.moveTo(v[0],v[1]-15);g.lineTo(v[0]-13,v[1]);g.lineTo(v[0]+13,v[1]);g.fill();g.fillRect(v[0]-9,v[1],18,12);
  g.font='bold 14px "PingFang SC",sans-serif';g.fillText(NM[vi],v[0]-14,v[1]-22)});
+ if(drag&&Math.hypot(drag.b[0]-drag.a[0],drag.b[1]-drag.a[1])<=10&&stoneOK(drag.a)){const s=drag.a;g.fillStyle='rgba(138,115,87,.45)';g.beginPath();g.arc(s[0],s[1],13,0,7);g.fill();g.setLineDash([4,4]);g.strokeStyle='rgba(138,115,87,.6)';g.lineWidth=1;g.beginPath();g.arc(s[0],s[1],R,0,7);g.stroke();g.setLineDash([]);
+  g.fillStyle='#6b5a42';g.font='15px "PingFang SC",sans-serif';g.fillText('松手放石头（按着能挪，Esc 不放）',s[0]+18,s[1]-16)}
  for(const s of S.stones){g.fillStyle='#8a7357';g.beginPath();g.arc(s[0],s[1],13,0,7);g.fill();g.strokeStyle='rgba(138,115,87,.45)';g.lineWidth=1;g.beginPath();g.arc(s[0],s[1],R,0,7);g.stroke()}
  if(drag&&Math.hypot(drag.b[0]-drag.a[0],drag.b[1]-drag.a[1])>10){
   const d=snapDig(drag.a,drag.b),A=S.P[d.i],B=S.P[d.j],ok=!d.why&&S.digs<DIGS;
@@ -130,9 +134,11 @@ function adv(n){let lk=S.lakes.length,k=0;for(;k<n;k++){S.P=step(S.P,S.stones,S.
 let running=false,sinceG=0;
 function loop(){if(running){adv(2);sinceG+=2;if(sinceG>=40){updGhost();sinceG=0}}draw();requestAnimationFrame(loop)}
 function pos(e){const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]}
-cv.addEventListener('pointerdown',e=>{if(S.dead>=0||S.t>=END)return;drag={a:pos(e),b:pos(e)};cv.setPointerCapture(e.pointerId)});
-cv.addEventListener('pointermove',e=>{if(drag)drag.b=pos(e)});
-addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){drag=null;say('松开了，没挖。')}});
+cv.addEventListener('pointerdown',e=>{if(S.dead>=0||S.t>=END)return;drag={a:pos(e),b:pos(e),t0:performance.now(),mode:null};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const q=pos(e);
+ if(!drag.mode&&Math.hypot(q[0]-drag.a[0],q[1]-drag.a[1])>10)drag.mode=(performance.now()-drag.t0>=500&&stoneOK(drag.a))?'stone':'dig';
+ if(drag.mode==='stone')drag.a=q;drag.b=q});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){const st=Math.hypot(drag.b[0]-drag.a[0],drag.b[1]-drag.a[1])<=10;drag=null;say(st?'松开了，没放石头。':'松开了，没挖。')}});
 cv.addEventListener('pointerup',e=>{if(!drag)return;const d0=drag;drag=null;const a=d0.a,b=pos(e);
  if(Math.hypot(b[0]-a[0],b[1]-a[1])<=10){ // 放石头
   if(S.stones.length>=STONES)return say('石头用完了。');
@@ -144,7 +150,7 @@ cv.addEventListener('pointerup',e=>{if(!drag)return;const d0=drag;drag=null;cons
   S.P=digPath(d);S.hot.push([A[0],A[1],S.t]);S.digs++;updGhost();say(`挖通了，河从渠里走，旧的那一圈成了湖（省了 ${d.save|0}）。渠上头那一圈红的，坡陡了，河在那儿会冲得快一阵。`)}});
 document.getElementById('go').onclick=()=>{running=false;adv(100);updGhost()};
 document.getElementById('run').onclick=()=>{running=!running;document.getElementById('run').textContent=running?'停':'一直走'};
-document.getElementById('again').onclick=()=>{running=false;document.getElementById('run').textContent='一直走';fresh();say('点一下放石头；按住拖到另一处，是挖一道渠。')};
+document.getElementById('again').onclick=()=>{running=false;document.getElementById('run').textContent='一直走';fresh();say('按住一处不动，看放块石头会怎样，松手就放；按住拖到另一处，是挖一道渠。')};
 document.getElementById('seedl').textContent='这片河 #'+seed0;
 fresh();loop();
 </script>
