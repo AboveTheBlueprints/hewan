@@ -68,7 +68,7 @@ function fresh(){
  for(let a=0;a<C.length&&!vs;a++)for(let b=a+1;b<C.length;b++){const d=Math.hypot(C[a][0]-C[b][0],C[a][1]-C[b][1]);if(d>=230&&d<=420){vs=[C[a],C[b]];break}}
  if(!vs)vs=C.length?[C[0],[Math.min(1100,C[0][0]+300),C[0][1]]]:[[450,200],[750,200]];
  vs.sort((a,b)=>a[0]-b[0]);
- S={P,t:0,stones:[],lakes:[],vs,dead:-1,who:-1,digs:0,cuts:[],hot:[]};ghost=null;updGhost();
+ S={P,P0:P,t:0,stones:[],lakes:[],vs,dead:-1,who:-1,digs:0,cuts:[],hot:[],empty:null};ghost=null;updGhost();
 }
 let ghost=null;
 // 每个村各算一次：150 年里它第一次被碰到是哪年、在哪。两个村的叉各画各的。
@@ -93,6 +93,7 @@ function draw(){
  g.clearRect(0,0,W,H);
  g.strokeStyle='#e2d6ba';g.lineWidth=1;for(let x=100;x<W;x+=100){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=100;y<H;y+=100){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
  for(const [t0,L] of S.lakes){let a=Math.min(1,(S.t-t0)/1500);line(L,`rgba(${130+90*a|0},${165+65*a|0},235,${1-a*0.55})`,3)}
+ if(S.empty&&(S.dead>=0||S.t>=END)){g.setLineDash([7,6]);line(S.empty.G,'rgba(110,110,120,.45)',3);g.setLineDash([])}
  for(const c of S.cuts){g.setLineDash([3,4]);line(c,'rgba(110,90,60,.5)',2);g.setLineDash([])}
  for(const h of S.hot){const a=Math.exp(-(S.t-h[2])/TAU);if(a>0.05)hotRing(h,a)}
  let gG=ghost,dg=null;
@@ -129,10 +130,13 @@ function draw(){
  const over=S.dead>=0||S.t>=END;document.getElementById('go').disabled=over;document.getElementById('run').disabled=over;
 }
 function say(s){document.getElementById('msg').textContent=s}
+function emptyAt(T){let Q=S.P0,G=null,hit=-1,who=-1;for(let t=1;t<=END;t++){Q=step(Q,[]);if(t==T)G=Q;if(hit<0){const w=S.vs.findIndex(v=>near(Q,v)<15);if(w>=0){hit=t;who=w}}if(t>=T&&hit>=0)break}
+ return {G:G||Q,hit,who}}
+function emptyNote(){if(!S.stones.length&&!S.digs)return '';S.empty=emptyAt(S.t);const e=S.empty;return (e.hit>=0?` 什么都不做的话，河第 ${e.hit} 年啃到${NM[e.who]}。`:` 什么都不做，河到头也啃不到哪个村。`)+'灰虚线是同一年、什么都不做的那条河。'}
 function adv(n){let lk=S.lakes.length,k=0;for(;k<n;k++){S.P=step(S.P,S.stones,S.lakes,S.t,S.hot);S.t++;
   let w=S.vs.findIndex(v=>near(S.P,v)<15);if(w>=0){S.dead=S.t;S.who=w;break}if(S.t>=END)break}
- if(S.dead>=0){running=false;say(`第 ${S.dead} 年，河把${NM[S.who]}啃了。两个村子撑了 ${S.dead} 年。`)}
- else if(S.t>=END){running=false;say(`到头了，两个村子都撑到了最后：${NM[0]}离河 ${near(S.P,S.vs[0])|0}，${NM[1]}离河 ${near(S.P,S.vs[1])|0}。`)}
+ if(S.dead>=0){running=false;say(`第 ${S.dead} 年，河把${NM[S.who]}啃了。两个村子撑了 ${S.dead} 年。`+emptyNote())}
+ else if(S.t>=END){running=false;say(`到头了，两个村子都撑到了最后：${NM[0]}离河 ${near(S.P,S.vs[0])|0}，${NM[1]}离河 ${near(S.P,S.vs[1])|0}。`+emptyNote())}
  else if(S.lakes.length>lk)say(`河自己裁出了 ${S.lakes.length-lk} 个月牙湖。`);
  return k}
 let running=false,sinceG=0;
