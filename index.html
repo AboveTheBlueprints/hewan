@@ -113,6 +113,7 @@ function draw(){
  if(drag&&Math.hypot(drag.b[0]-drag.a[0],drag.b[1]-drag.a[1])<=10&&stoneOK(drag.a)){const s=drag.a;g.fillStyle='rgba(138,115,87,.45)';g.beginPath();g.arc(s[0],s[1],13,0,7);g.fill();g.setLineDash([4,4]);g.strokeStyle='rgba(138,115,87,.6)';g.lineWidth=1;g.beginPath();g.arc(s[0],s[1],R,0,7);g.stroke();g.setLineDash([]);
   g.fillStyle='#6b5a42';g.font='15px "PingFang SC",sans-serif';g.fillText('松手放石头（按着能挪，Esc 不放）',s[0]+18,s[1]-16)}
  for(const s of S.stones){g.fillStyle='#8a7357';g.beginPath();g.arc(s[0],s[1],13,0,7);g.fill();g.strokeStyle='rgba(138,115,87,.45)';g.lineWidth=1;g.beginPath();g.arc(s[0],s[1],R,0,7);g.stroke()}
+ if(S.empty&&(S.dead>=0||S.t>=END)){g.font='13px "PingFang SC",sans-serif';const lab=(x,y,t)=>{const w='第 '+t+' 年';g.lineJoin='round';g.strokeStyle='rgba(244,236,216,.95)';g.lineWidth=4;g.strokeText(w,x,y);g.fillStyle='#6b5a42';g.fillText(w,x,y)};for(const s of S.stones)if(s.t!=null)lab(s[0]+16,s[1]+5,s.t);for(const c of S.cuts)if(c.t!=null)lab((c[0][0]+c[1][0])/2+8,(c[0][1]+c[1][1])/2-8,c.t)}
  if(drag&&Math.hypot(drag.b[0]-drag.a[0],drag.b[1]-drag.a[1])>10){
   const d=snapDig(drag.a,drag.b),A=S.P[d.i],B=S.P[d.j],ok=!d.why&&S.digs<DIGS;
   {const P=S.P,Ai=d.i===undefined?0:0;let ia=0,da=1e9;for(let i=0;i<P.length;i++){let x=Math.hypot(P[i][0]-drag.a[0],P[i][1]-drag.a[1]);if(x<da){da=x;ia=i}}
@@ -151,10 +152,10 @@ cv.addEventListener('pointerup',e=>{if(!drag)return;const d0=drag;drag=null;cons
  if(Math.hypot(b[0]-a[0],b[1]-a[1])<=10){ // 放石头
   if(S.stones.length>=STONES)return say('石头用完了。');
   if(S.vs.some(v=>Math.hypot(a[0]-v[0],a[1]-v[1])<RING))return say('村子周围是地，离村子太近放不了石头。');
-  S.stones.push(a);updGhost();say('放了一块石头。灰的那道是照现在的样子，河一百多年以后的样子。')}
+  a.t=S.t;S.stones.push(a);updGhost();say('放了一块石头。灰的那道是照现在的样子，河一百多年以后的样子。')}
  else{ if(S.digs>=DIGS)return say('挖不动了，两回都用了。');
   const d=snapDig(a,b);if(d.why)return say(d.why+`（渠长 ${Math.ceil(d.L)}）。`);
-  const P=S.P,A=P[d.i],B=P[d.j];S.lakes.push([S.t,P.slice(d.i,d.j+1)]);S.cuts.push([A.slice(),B.slice()]);
+  const P=S.P,A=P[d.i],B=P[d.j];S.lakes.push([S.t,P.slice(d.i,d.j+1)]);{const c=[A.slice(),B.slice()];c.t=S.t;S.cuts.push(c)};
   S.P=digPath(d);S.hot.push([A[0],A[1],S.t]);S.digs++;updGhost();say(`挖通了，河从渠里走，旧的那一圈成了湖（省了 ${d.save|0}）。渠上头那一圈红的，坡陡了，河在那儿会冲得快一阵。`)}});
 document.getElementById('go').onclick=()=>{running=false;adv(100);updGhost()};
 document.getElementById('run').onclick=()=>{running=!running;document.getElementById('run').textContent=running?'停':'一直走'};
